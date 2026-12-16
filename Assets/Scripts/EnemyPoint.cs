@@ -22,7 +22,6 @@ public class EnemyPoint : MonoBehaviour
         {
             AddedWeight = 0;
         }
-        
     }
 
     public void playerPass()

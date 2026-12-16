@@ -4,52 +4,54 @@ using UnityEngine.XR.Interaction.Toolkit.Interactors;
 
 public class EnemyController : MonoBehaviour
 {
-    /*[SerializeField] EnemyData data;
-
-    int maxHealth;
-    int curHealth;*/
-
-    [SerializeField] public GameObject target;
-    [SerializeField] public GameObject player;
-    [SerializeField] EnemyPoint[] destinations;
-
-    private int Roll = 0;
-
+    // Estados de la IA
     public enum estado
     {
         Wander,
-        Chase
+        Chase,
+        Idle,
+        Inspect // Modo respiracion solo
     }
 
+    // Modos del monstruo
+    public enum modos
+    {
+        Normal,
+        Respiracion,
+        Alyx
+    }
+
+    // Referencias
+    [SerializeField] public GameObject target;
+    [SerializeField] public GameObject player;
+    private Player playerScript;
+    [SerializeField] EnemyPoint[] destinations;
+
+    // Comportamiento
+    [SerializeField] private float nearThreshold = 5f; // Rango de vision máximo durante los demás estados
+    [SerializeField] private float visionRange = 8f; // Rango máximo de visión durante persecuciones
+    [SerializeField] private float hiddenTime = 0f; // Tiempo que lleva el monstruo sin ver al jugador
+    [SerializeField] private float chillThreshold = 6f; // Cantidad de tiempo que tiene que pasar el monstruo sin ver al jugador para cambiar de estado
+
+    // Funcionalidad interna
     private estado estadoActual = estado.Wander;
+    private modos modoActual = modos.Normal;
+    private float distanceToPlayer { get { return DistanceToPlayer(); } }
+    private bool hasArrived { get { return agent.remainingDistance <= 0; } }
 
     NavMeshAgent agent;
     // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
+    void Awake()
     {
         agent = GetComponent<NavMeshAgent>();
-        Roll = Random.Range(0, 2);
+        playerScript = player.GetComponent<Player>();
     }
 
     // Update is called once per frame
     void Update()
     {
-        switch (estadoActual)
-        {
-            case estado.Wander:
-                SetTarget(destinations[Roll]);
-                SetSpeed();
-                Move();
-                break;
-            case estado.Chase:
-                if (target)
-                {
-                    SetTarget(player);
-                    SetSpeed();
-                    Move();
-                }
-                break;
-        }
+        StateUpdate(); //Cambio de estado
+        StateBehavior(); //Comportamiento del estado
     }
 
     void Move()
@@ -60,6 +62,11 @@ public class EnemyController : MonoBehaviour
     public void SetTarget(EnemyPoint newTarget)
     {
         target = newTarget.gameObject;
+    }
+
+    public void SetTarget(GameObject newTarget)
+    {
+        target = newTarget;
     }
 
     public EnemyPoint ChooseRandomTarget()
@@ -74,18 +81,17 @@ public class EnemyController : MonoBehaviour
         foreach (EnemyPoint destination in destinations)
         {
             suma += destination.Weight;
-            if (value <= suma)
+            if (value >= suma)
             {
                 return destination;
             }
         }
-        return null;
+        return destinations[0];
     }
 
     void SetSpeed()
     {
-        float distancia = Vector3.Distance(player.transform.position, transform.position);
-        if(distancia > 5)
+        if(distanceToPlayer > nearThreshold)
         {
             agent.speed = 2;
         }
@@ -93,15 +99,102 @@ public class EnemyController : MonoBehaviour
         {
             agent.speed = 1;
         }
-        if(distancia < 5)
+    }
+
+    void StateChange(estado newState)
+    {
+        if (newState != estadoActual)
         {
-            Debug.Log("Cambio a Chase");
-            estadoActual = estado.Chase;
+            estadoActual = newState;
         }
-        else
+        
+    }
+
+    void StateUpdate() {
+        // Cambios desde cualquier estado
+        if (DistanceToPlayer() < nearThreshold)
         {
-            Roll = Random.Range(0, 2);
-            estadoActual = estado.Wander;
+            switch(modoActual)
+            {
+                case modos.Normal:
+                    StateChange(estado.Chase);
+                    break;
+                case modos.Respiracion:
+                    if (playerScript.isMoving)
+                    {
+                        StateChange(estado.Chase);
+                    } else
+                    {
+                        StateChange(estado.Inspect);
+                    }
+                    break;
+            }
+            
         }
+
+        // Cambios de estado específicos
+        switch (estadoActual)
+        {
+            case estado.Wander:
+                // Wander -> Idle
+                if (hasArrived)
+                {
+                    StateChange(estado.Idle);
+                }
+                break;
+            case estado.Chase:
+                // Chase -> Wander
+                if (Vector3.Distance(player.transform.position, transform.position) > nearThreshold)
+                {
+                    RaycastHit hit;
+                    Physics.Raycast(transform.position, player.transform.position - transform.position, out hit);
+                    if (hit.collider.gameObject != player)
+                    {
+                        hiddenTime += Time.deltaTime;
+                        if (hiddenTime > chillThreshold)
+                        {
+                            StateChange(estado.Wander);
+                        }
+                    } else
+                    {
+                        hiddenTime -= Time.deltaTime;
+                        hiddenTime = Mathf.Clamp(hiddenTime, 0, Mathf.Infinity);
+                    }
+                }
+                break;
+            case estado.Inspect:
+                break;
+            case estado.Idle:
+                break;
+        }
+    }
+
+    void StateBehavior()
+    {
+        switch (estadoActual)
+        {
+            case estado.Wander:
+                SetTarget(ChooseRandomTarget());
+                SetSpeed();
+                Move();
+                break;
+            case estado.Chase:
+                if (target)
+                {
+                    SetTarget(player);
+                    SetSpeed();
+                    Move();
+                }
+                break;
+            case estado.Idle:
+                break;
+            case estado.Inspecting:
+                break;
+        }
+    }
+
+    float DistanceToPlayer()
+    {
+        return (player.transform.position - transform.position).magnitude;
     }
 }
