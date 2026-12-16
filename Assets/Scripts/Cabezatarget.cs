@@ -11,40 +11,47 @@ public class Cabezatarget : MonoBehaviour
 	[SerializeField] AudioSource audioSource;
 	[SerializeField] AudioClip popSound, hitSound;
 
+	[SerializeField] Color idleColor = Color.white;
+	[SerializeField] Color hitColor = Color.red;
+	Renderer rend;
 	public bool IsUp { get; private set; }
-	public event Action<Hole> Hit;
-	public event Action<Hole> Missed;
+	public bool IsFree => !busy;
+	public event Action<Cabezatarget> Hit;
+	public event Action<Cabezatarget> Missed;
 
 	Vector3 hiddenPos, upPos;
 	Coroutine routine;
+	bool busy;
 
 	void Awake()
 	{
 		hiddenPos = bear.localPosition;
-		upPos = transform.InverseTransformPoint(upPoint.position);
-		bear.gameObject.SetActive(false);
+		upPos = upPoint.localPosition;
+
+		rend = GetComponent<Renderer>();
+		rend.material.color = idleColor;
 	}
 
 	public void Pop(float upTime)
 	{
-		if (IsUp) return;
+		if (busy) return;
 		routine = StartCoroutine(PopRoutine(upTime));
 	}
 
 	IEnumerator PopRoutine(float upTime)
 	{
+		busy = true;
 		IsUp = true;
-		bear.gameObject.SetActive(true);
 		if (audioSource && popSound) audioSource.PlayOneShot(popSound);
 
 		yield return MoveBear(hiddenPos, upPos, riseTime);
 		yield return new WaitForSeconds(upTime);
 
-		// Si llega aquí, no lo golpearon a tiempo
+		// No lo golpearon a tiempo
 		IsUp = false;
 		Missed?.Invoke(this);
 		yield return MoveBear(upPos, hiddenPos, riseTime);
-		bear.gameObject.SetActive(false);
+		busy = false;
 	}
 
 	IEnumerator MoveBear(Vector3 from, Vector3 to, float time)
@@ -62,7 +69,9 @@ public class Cabezatarget : MonoBehaviour
 		if (!IsUp) return;
 
 		var mazo = other.GetComponentInParent<Mazo>();
-		if (mazo == null || mazo.Speed < minHitSpeed) return;
+		if (mazo == null || mazo.Speed < minHitSpeed) 
+		{ rend.material.color = hitColor; return; }
+		;
 
 		IsUp = false;
 		if (routine != null) StopCoroutine(routine);
@@ -73,7 +82,8 @@ public class Cabezatarget : MonoBehaviour
 
 	IEnumerator HitRoutine()
 	{
+		Debug.Log("¡Golpeaste la cabeza!");
 		yield return MoveBear(bear.localPosition, hiddenPos, riseTime * 0.5f);
-		bear.gameObject.SetActive(false);
+		busy = false;
 	}
 }
