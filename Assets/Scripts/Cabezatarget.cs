@@ -12,8 +12,8 @@ public class Cabezatarget : MonoBehaviour
 	[SerializeField] AudioClip popSound, hitSound;
 
 	public bool IsUp { get; private set; }
-	public event Action<Hole> Hit;
-	public event Action<Hole> Missed;
+	//public event Action<Hole> Hit;
+	//public event Action<Hole> Missed;
 
 	Vector3 hiddenPos, upPos;
 	Coroutine routine;
@@ -42,7 +42,7 @@ public class Cabezatarget : MonoBehaviour
 
 		// Si llega aquí, no lo golpearon a tiempo
 		IsUp = false;
-		Missed?.Invoke(this);
+		//Missed?.Invoke(this);
 		yield return MoveBear(upPos, hiddenPos, riseTime);
 		bear.gameObject.SetActive(false);
 	}
@@ -67,7 +67,7 @@ public class Cabezatarget : MonoBehaviour
 		IsUp = false;
 		if (routine != null) StopCoroutine(routine);
 		if (audioSource && hitSound) audioSource.PlayOneShot(hitSound);
-		Hit?.Invoke(this);
+		//Hit?.Invoke(this);
 		routine = StartCoroutine(HitRoutine());
 	}
 
