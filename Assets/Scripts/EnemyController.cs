@@ -11,7 +11,7 @@ public class EnemyController : MonoBehaviour
 
     [SerializeField] public GameObject target;
     [SerializeField] public GameObject player;
-    [SerializeField] GameObject[] destinations;
+    [SerializeField] EnemyPoint[] destinations;
 
     private int Roll = 0;
 
@@ -57,9 +57,29 @@ public class EnemyController : MonoBehaviour
         agent.destination = target.transform.position;
     }
 
-    public void SetTarget(GameObject newTarget)
+    public void SetTarget(EnemyPoint newTarget)
     {
-        target = newTarget;
+        target = newTarget.gameObject;
+    }
+
+    public EnemyPoint ChooseRandomTarget()
+    {
+        var suma = 0f;
+        foreach (EnemyPoint destination in destinations)
+        {
+            suma += destination.Weight;
+        }
+        var value = Random.Range(0, suma);
+        suma = 0;
+        foreach (EnemyPoint destination in destinations)
+        {
+            suma += destination.Weight;
+            if (value <= suma)
+            {
+                return destination;
+            }
+        }
+        return null;
     }
 
     void SetSpeed()
